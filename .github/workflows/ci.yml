@@ -1,0 +1,32 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      # Throwaway values, only used inside this CI run.
+      SA_PASSWORD: Ci-Throwaway-Pass-123
+      STAFF_EMAIL: staff@example.com
+      STAFF_PASSWORD: ci-throwaway-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create .env for docker compose
+        run: |
+          echo "SA_PASSWORD=$SA_PASSWORD" > .env
+          echo "STAFF_EMAIL=$STAFF_EMAIL" >> .env
+          echo "STAFF_PASSWORD=$STAFF_PASSWORD" >> .env
+      - name: PHPUnit (real SQL Server in a container)
+        run: docker compose --profile test run --build --rm tests
+      - name: Start the API
+        run: docker compose up -d --build app
+      - name: Postman collection with newman
+        run: docker compose --profile api run --rm newman
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Stop
+        if: always()
+        run: docker compose down -v

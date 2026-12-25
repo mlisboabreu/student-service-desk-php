@@ -1,0 +1,20 @@
+{
+  "name": "mlisboabreu/student-service-desk-php",
+  "description": "Student service desk REST API in plain PHP 8 with SQL Server",
+  "type": "project",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo": "*",
+    "phpoffice/phpspreadsheet": "^2.3"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "psr-4": { "App\\": "src/" }
+  },
+  "autoload-dev": {
+    "psr-4": { "Tests\\": "tests/" }
+  },
+  "config": { "sort-packages": true }
+}

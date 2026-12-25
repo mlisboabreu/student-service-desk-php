@@ -1,0 +1,65 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?copy .env.example to .env and set SA_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - sqldata:/var/opt/mssql
+
+  app:
+    build: .
+    environment: &dbenv
+      DB_HOST: db
+      DB_NAME: service_desk
+      DB_PASSWORD: ${SA_PASSWORD}
+    env_file: [.env]
+    command: >
+      sh -c "php bin/migrate.php
+      && php bin/create-staff.php 'Demo Staff' \"$$STAFF_EMAIL\" \"$$STAFF_PASSWORD\"
+      && php -S 0.0.0.0:8080 -t public public/index.php"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/api/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  tests:
+    build: .
+    profiles: [test]
+    environment:
+      <<: *dbenv
+      DB_NAME: service_desk_test
+    command: sh -c "php bin/migrate.php && vendor/bin/phpunit --testdox"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  newman:
+    image: postman/newman:alpine
+    profiles: [api]
+    volumes:
+      - ./postman:/etc/newman:ro
+    entrypoint: ["newman"]
+    command: >
+      run /etc/newman/service-desk.postman_collection.json
+      -e /etc/newman/local.postman_environment.json
+      --env-var base_url=http://app:8080
+      --env-var staff_email=${STAFF_EMAIL}
+      --env-var staff_password=${STAFF_PASSWORD}
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  sqldata:
